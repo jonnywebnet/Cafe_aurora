@@ -1,3 +1,4 @@
+import { fresh, load, names, titles, visits, memory } from "./story";
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { salon } from "./salon";
@@ -23,7 +24,15 @@ const colors = [
   "#ffcf36",
 ];
 const empty = () => items.map(() => 0);
-function Kitchen({ leave }: { leave: () => void }) {
+function Kitchen({
+  leave,
+  order,
+  deliver,
+}: {
+  leave: () => void;
+  order: number;
+  deliver: (error: string) => void;
+}) {
   const [amount, set] = useState(empty),
     [heat, heatTo] = useState(0),
     [toast, bake] = useState(0);
@@ -132,13 +141,27 @@ function Kitchen({ leave }: { leave: () => void }) {
         " · " +
         (problems.join(", ") || "No ponto!"),
     );
+    if (order >= 0) {
+      const wanted = visits[order][1];
+      const mismatch = amount.findIndex(
+        (n, i) => n !== Number(wanted.includes(i)),
+      );
+      deliver(
+        mismatch >= 0
+          ? (amount[mismatch] ? "Sobrou " : "Faltou ") +
+              items[mismatch].toLowerCase() +
+              "."
+          : problems.join(", "),
+      );
+      return;
+    }
     serve(true);
   }
   return (
     <section>
       <header>
         <button onClick={leave}>‹ Salão</button>
-        <strong>Bancada da Helena</strong>
+        <strong>{order < 0 ? "Bancada da Helena" : ticket(order)}</strong>
         <button onClick={reset}>Limpar</button>
       </header>
       <div className="shelf">
@@ -211,7 +234,9 @@ function Kitchen({ leave }: { leave: () => void }) {
         </div>
       </div>
       <footer>
-        {hint}
+        {order >= 0 && hint.startsWith("Arraste")
+          ? "Uma porção de cada. Solte no verde."
+          : hint}
         <button onClick={ready ? reset : finish}>
           {ready ? "Novo preparo" : "Servir na bandeja"}
         </button>
@@ -263,21 +288,226 @@ function Hold({
     </div>
   );
 }
+function ticket(n: number) {
+  return (
+    names[visits[n][0]] + " · " + visits[n][1].map((i) => items[i]).join(" + ")
+  );
+}
 function App() {
+  const [game, setGame] = useState(load);
+  const world = useRef<ReturnType<typeof salon> | null>(null);
+  const [present, mark] = useState([false, false]);
+  const [selected, pick] = useState(-1);
   const [kitchen, show] = useState(false);
-  const bench = useRef(() => {});
+  const [busy, lock] = useState(false);
+  const [dialog, talk] = useState(-1);
+  const [result, report] = useState<string | null>(null);
+  const [saved, status] = useState(true);
+  const { day, choices, paid } = game;
+  const slots = [day * 2, day * 2 + 1];
+  const total = paid.reduce((a, b) => a + Math.max(0, b), 0);
+  const good = paid.filter((n) => n > 0).length;
+  const complete = day === 5;
+  const closed = !complete && slots.every((i) => paid[i] >= 0);
   useEffect(() => {
-    bench.current = salon(document.querySelector("canvas")!, () => show(true));
+    world.current = salon(document.querySelector("canvas")!, () => show(true));
   }, []);
+  useEffect(() => {
+    try {
+      localStorage.setItem("cafe-story-1", JSON.stringify(game));
+    } catch {
+      status(false);
+    }
+  }, [game]);
+  useEffect(() => {
+    mark([false, false]);
+    const timers = world.current!.guests.map((g, j) => {
+      g.hide();
+      if (complete || paid[slots[j]] >= 0) return;
+      return setTimeout(
+        () =>
+          g.show(visits[slots[j]][0], () =>
+            mark((old) => old.map((v, k) => k === j || v)),
+          ),
+        j * 1700,
+      );
+    });
+    return () => timers.forEach(clearTimeout);
+  }, [day]);
+  function walk(i: number, cb: () => void) {
+    lock(true);
+    world.current!.visit(i % 2, () => {
+      lock(false);
+      cb();
+    });
+  }
+  function prepare(i: number) {
+    pick(i);
+    talk(-1);
+    report(null);
+    lock(true);
+    world.current!.bench();
+  }
+  function deliver(error: string) {
+    show(false);
+    walk(selected, () => {
+      if (!error) world.current!.guests[selected % 2].sip();
+      report(error);
+      talk(selected);
+    });
+  }
+  function finish() {
+    const i = dialog;
+    const pay = result ? 0 : 12 + visits[i][1].length * 2;
+    talk(-1);
+    report(null);
+    pick(-1);
+    lock(true);
+    mark((old) => old.map((v, j) => (j === i % 2 ? false : v)));
+    world.current!.guests[i % 2].exit(() => {
+      setGame({ ...game, paid: paid.map((v, j) => (i === j ? pay : v)) });
+      lock(false);
+    });
+  }
+  const current = visits[dialog];
+  const party = choices[4] === 0 && choices[6] === 0;
   return (
     <main>
-      <canvas />
-      <div className="brand">Café Aurora</div>
-      <footer>
-        Toque no piso para caminhar
-        <button onClick={() => bench.current()}>Ir à bancada ›</button>
-      </footer>
-      {kitchen && <Kitchen leave={() => show(false)} />}
+      <canvas
+        style={{
+          pointerEvents:
+            busy || dialog >= 0 || closed || complete ? "none" : "auto",
+        }}
+      />
+      <div className="brand">
+        Café Aurora · {complete ? "Fim" : "Dia " + (day + 1)} · R$ {total} · ★{" "}
+        {good}/10{!saved && " · Sem salvamento"}
+      </div>
+      {!complete && !closed && dialog < 0 && !kitchen && !busy && (
+        <>
+          {slots.map((i, j) =>
+            present[j] && paid[i] < 0 ? (
+              <button
+                key={i}
+                className={"call seat" + j}
+                onClick={() => walk(i, () => talk(i))}
+              >
+                {names[visits[i][0]]} {choices[i] < 0 ? "•••" : "☕"}
+              </button>
+            ) : null,
+          )}
+          <footer>
+            {titles[day]} · Toque no balão para atender
+            <button
+              onClick={() => {
+                pick(-1);
+                world.current!.bench();
+              }}
+            >
+              Preparo livre
+            </button>
+          </footer>
+        </>
+      )}
+      {busy && !kitchen && <footer>Atendimento em andamento…</footer>}
+      {dialog >= 0 && (
+        <aside>
+          <strong>{ticket(dialog)}</strong>
+          {result !== null ? (
+            <>
+              <p>
+                {result
+                  ? "Poxa, Helena! " + result
+                  : [
+                      "Do jeitinho que eu gosto!",
+                      "Agora aguento a rota toda!",
+                      "Tem gosto de infância.",
+                      "Até o frio na barriga passou.",
+                      "Você se lembrou da canela!",
+                    ][current[0]]}
+              </p>
+              {result && (
+                <button onClick={() => prepare(dialog)}>Refazer</button>
+              )}
+              <button onClick={finish}>
+                {result ? "Por conta da casa" : "Receber"}
+              </button>
+            </>
+          ) : choices[dialog] < 0 ? (
+            <>
+              <p>
+                {memory(dialog, choices)} {current[2]}
+              </p>
+              {[0, 1].map((k) => (
+                <button
+                  key={k}
+                  onClick={() =>
+                    setGame({
+                      ...game,
+                      choices: choices.map((v, i) => (i === dialog ? k : v)),
+                    })
+                  }
+                >
+                  {current[k + 3]}
+                </button>
+              ))}
+            </>
+          ) : (
+            <>
+              <p>Uma porção de cada, por favor.</p>
+              <button onClick={() => talk(-1)}>Anotar e voltar</button>
+              <button onClick={() => prepare(dialog)}>Preparar</button>
+            </>
+          )}
+        </aside>
+      )}
+      {kitchen && (
+        <Kitchen
+          order={selected}
+          deliver={deliver}
+          leave={() => {
+            show(false);
+            pick(-1);
+            lock(false);
+          }}
+        />
+      )}
+      {(closed || complete) && (
+        <aside>
+          <strong>
+            {complete
+              ? "A mesa de Aurora"
+              : "Dia " + (day + 1) + " · " + titles[day]}
+          </strong>
+          <p>
+            {complete
+              ? (party
+                  ? "A turma da Lia lotou a casa na estreia de Caio. "
+                  : "Caio fez uma apresentação íntima. ") +
+                (choices[8] === 0
+                  ? "Aos domingos, a família descansa. "
+                  : "Os vizinhos se revezam aos domingos. ") +
+                (choices[9] === 0
+                  ? "Helena e Aurora tomaram café juntas até escurecer."
+                  : "Aurora puxou mais uma cadeira. Dessa vez, todos couberam.")
+              : "Caixa do dia · R$ " + (paid[slots[0]] + paid[slots[1]])}
+          </p>
+          <button
+            onClick={() => {
+              if (complete) {
+                if (confirm("Apagar esta história e começar de novo?"))
+                  setGame(fresh());
+              } else setGame({ ...game, day: day + 1 });
+            }}
+          >
+            {complete
+              ? "Jogar de novo"
+              : day === 4
+                ? "Ver desfecho"
+                : "Abrir dia " + (day + 2)}
+          </button>
+        </aside>
+      )}
     </main>
   );
 }
