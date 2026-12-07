@@ -143,6 +143,92 @@ export function salon(canvas: HTMLCanvasElement, open: () => void) {
     legs.push(body(s * 0.21, 0.42, 0, 0.28, 0.83, 0.3, 0x342727, round));
     arms.push(body(s * 0.44, 1.23, 0.06, 0.24, 0.83, 0.28, 0xe89a61));
   }
+  const guests = [0, 1].map((slot) => {
+    const model = hero.clone();
+    scene.add(model);
+    model.scale.setScalar(0.88);
+    const cup = part(0.38, 1.3, 0.46, 0.32, 0.28, 0.32, cream, round, model);
+    let id = -1,
+      mode = "away",
+      done = () => {};
+    const seat = slot ? 3.33 : -3.33;
+    const end = new T.Vector3(seat, 0, 2.18);
+    const way = [new T.Vector3(7, 0, 0.22), new T.Vector3(seat, 0, 0.22), end];
+    let step = 0;
+    function show(person: number, callback: () => void) {
+      id = person;
+      done = callback;
+      model.visible = true;
+      model.position.copy(way[0]);
+      step = 1;
+      mode = "in";
+      const shirt = [0xe99b21, 0x315483, 0xa03655, 0x6c4c86, 0x538e76][id];
+      const head = [0x321d19, 0x281811, 0xccccbf, 0x563023, 0xf5e1c9][id];
+      for (const [i, color] of [
+        [0, shirt],
+        [1, shirt],
+        [2, head],
+        [4, head],
+        [5, head],
+      ]) {
+        const mesh = model.children[i] as T.Mesh;
+        if (!paints.has(color))
+          paints.set(color, new T.MeshStandardMaterial({ color }));
+        mesh.material = paints.get(color)!;
+      }
+      model.children[5].visible = id !== 1 && id !== 3;
+    }
+    function update(t: number, dt: number) {
+      if (mode === "away") {
+        model.visible = false;
+        return;
+      }
+      const walking = mode === "in" || mode === "out";
+      if (walking) {
+        const delta = way[step].clone().sub(model.position);
+        model.rotation.y = Math.atan2(delta.x, delta.z);
+        if (delta.length() <= dt * 3) {
+          model.position.copy(way[step]);
+          step += mode === "in" ? 1 : -1;
+          if (step === 3 || step < 0) {
+            mode = step < 0 ? "away" : "sit";
+            done();
+          }
+        } else model.position.addScaledVector(delta.normalize(), 3 * dt);
+      } else {
+        model.rotation.y = slot ? 1.25 : -1.25;
+        model.position.y = -0.1;
+      }
+      const sip = mode === "sip" ? (1 + Math.sin(t * 0.006)) / 2 : 0;
+      cup.visible = mode === "sip";
+      cup.position.y = 1.28 + sip * 0.65;
+      for (const i of [0, 1]) {
+        const stride = walking ? Math.sin(t * 0.016 + i * Math.PI) * 0.55 : 0;
+        const leg = model.children[7 + i * 3],
+          arm = model.children[8 + i * 3];
+        leg.rotation.x = walking ? stride : -1.4;
+        leg.position.z = walking ? 0 : 0.33;
+        leg.position.y = walking ? 0.42 : 0.84;
+        arm.rotation.x = -stride - (i ? 1.4 * sip : 0);
+        arm.position.y = 1.23 + (i ? sip * 0.42 : 0);
+      }
+    }
+    return {
+      show,
+      update,
+      sip: () => {
+        mode = "sip";
+      },
+      exit: (callback: () => void) => {
+        mode = "out";
+        step = 1;
+        done = callback;
+      },
+      hide: () => {
+        mode = "away";
+      },
+    };
+  });
   const free = (x: number, z: number) =>
     Math.abs(x) <= 6 &&
     Math.abs(z) <= 3.75 &&
@@ -185,8 +271,11 @@ export function salon(canvas: HTMLCanvasElement, open: () => void) {
       }
     }
   }
-  const bench = () => route(-0.5, -3, true);
+  const bench = () => {
+    if (!arrival) route(-0.5, -3, true);
+  };
   canvas.onpointerdown = (e) => {
+    if (arrival) return;
     const r = canvas.getBoundingClientRect(),
       ray = new T.Raycaster();
     const u = ((e.clientX - r.left) / r.width) * 2 - 1,
@@ -203,6 +292,7 @@ export function salon(canvas: HTMLCanvasElement, open: () => void) {
     else route(hit.x, hit.z);
   };
   let last = 0;
+  let arrival: (() => void) | undefined;
   renderer.setAnimationLoop((t) => {
     const dt = Math.min(0.08, (t - last) / 1000);
     last = t;
@@ -211,7 +301,12 @@ export function salon(canvas: HTMLCanvasElement, open: () => void) {
       const delta = path[0].clone().sub(p);
       if (delta.length() <= dt * 4) {
         p.copy(path.shift()!);
-        if (!path.length && working) {
+        if (!path.length && arrival) {
+          hero.rotation.y = 0;
+          const cb = arrival;
+          arrival = undefined;
+          cb();
+        } else if (!path.length && working) {
           hero.rotation.y = 0;
           working = false;
           open();
@@ -227,6 +322,7 @@ export function salon(canvas: HTMLCanvasElement, open: () => void) {
       arms[i].rotation.x = -phase * 0.55;
     }
     hero.position.y = 0.012 * Math.sin(t * 0.004);
+    guests.forEach((g) => g.update(t, dt));
     renderer.render(scene, camera);
   });
   const resize = () => {
@@ -234,5 +330,12 @@ export function salon(canvas: HTMLCanvasElement, open: () => void) {
   };
   resize();
   window.addEventListener("resize", resize);
-  return bench;
+  return {
+    bench,
+    guests,
+    visit(slot: number, cb: () => void) {
+      arrival = cb;
+      route(slot ? 3.25 : -3.25, 0.5);
+    },
+  };
 }

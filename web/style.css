@@ -199,3 +199,54 @@ i {
     transform: rotate(90deg);
   }
 }
+.call,
+aside {
+  position: absolute;
+  background: #fff1d5;
+  color: #512e21;
+  box-shadow: 0 5px 15px #3216;
+}
+.call {
+  transform: translate(-50%, -100%);
+  padding: 0.65em 1em;
+  top: 45%;
+}
+.call:after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: 45%;
+  border: 8px solid transparent;
+  border-top-color: #fff1d5;
+}
+.seat0 {
+  left: 27%;
+  top: 42%;
+}
+.seat1 {
+  left: 68%;
+  top: 47%;
+}
+aside {
+  bottom: 3%;
+  left: 5%;
+  width: 90%;
+  padding: 1em;
+  border-radius: 1em;
+  text-align: center;
+  font-size: 2.3cqw;
+}
+aside p {
+  margin: 0.6em;
+  line-height: 1.35;
+}
+aside button {
+  margin: 2px;
+}
+.brand {
+  font-size: 2.2cqw;
+}
+header strong {
+  font-size: 2cqw;
+  text-align: center;
+}
