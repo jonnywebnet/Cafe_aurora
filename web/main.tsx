@@ -13,22 +13,14 @@ const items = [
   "Pão",
   "Queijo",
 ];
-const colors = [
-  "#502917",
-  "#904526",
-  "#fff6e0",
-  "#ce773d",
-  "#fffcf4",
-  "#e6bc7a",
-  "#efba68",
-  "#ffcf36",
-];
 const empty = () => items.map(() => 0);
 function Kitchen({
+  station,
   leave,
   order,
   deliver,
 }: {
+  station: ReturnType<typeof salon>["station"];
   leave: () => void;
   order: number;
   deliver: (error: string) => void;
@@ -43,6 +35,10 @@ function Kitchen({
   const dragging = useRef(false);
   const [coffee, cocoa, sugar, spice, milk, oat, bread, cheese] = amount;
   const volume = coffee + cocoa + milk + oat;
+  useEffect(
+    () => station.update(amount, heat, toast),
+    [station, amount, heat, toast],
+  );
   function add(i: number) {
     if (ready) return;
     if (amount[i] >= 3 || ([0, 1, 4, 5].includes(i) && volume >= 5)) {
@@ -77,11 +73,11 @@ function Kitchen({
       const [a, bottom] = matchMedia("(orientation: portrait)").matches
         ? [dy, -dx]
         : [dx, dy];
-      b.style.transform =
-        "translate(" + a + "px," + bottom + "px) rotate(-18deg)";
+      const width = b.closest("main")!.clientWidth;
+      station.move(i, (16 * a) / width, (16 * bottom) / width);
     };
     function clear() {
-      b.style.transform = "";
+      station.move(i, 0, 0);
       b.style.zIndex = "";
       dragging.current = false;
       b.onpointermove = null;
@@ -174,17 +170,6 @@ function Kitchen({
               if (!e.detail) add(i);
             }}
           >
-            <span style={{ background: colors[i] }}>
-              {i === 6
-                ? "🍞"
-                : i === 7
-                  ? "🧀"
-                  : i === 5
-                    ? "🌾"
-                    : i === 4
-                      ? "🥛"
-                      : " "}
-            </span>
             {name}
             {amount[i] ? " ×" + amount[i] : ""}
           </button>
@@ -192,21 +177,7 @@ function Kitchen({
       </div>
       <div className="station">
         <div id="cup">
-          <div className="mug">
-            <div
-              style={{
-                height: volume * 17 + "%",
-                background:
-                  coffee || cocoa
-                    ? milk || oat
-                      ? "#c38249"
-                      : "#562d1c"
-                    : "#fff6d7",
-              }}
-            >
-              {spice ? "∴ ∵ ∴" : ""}
-            </div>
-          </div>
+          <div className="mug" />
           <Hold
             title="Extrair / aquecer"
             value={heat}
@@ -215,16 +186,7 @@ function Kitchen({
           />
         </div>
         <div id="plate">
-          <div className="dish">
-            {Array.from({ length: bread }, (_, i) => (
-              <span
-                key={i}
-                style={{ filter: "brightness(" + (1.2 - toast * 0.009) + ")" }}
-              >
-                🍞{i < cheese && <em>🧀</em>}
-              </span>
-            ))}
-          </div>
+          <div className="dish" />
           <Hold
             title="Tostar"
             value={toast}
@@ -463,6 +425,7 @@ function App() {
       )}
       {kitchen && (
         <Kitchen
+          station={world.current!.station}
           order={selected}
           deliver={deliver}
           leave={() => {

@@ -70,11 +70,6 @@ button:active {
 button:disabled {
   opacity: 0.65;
 }
-section {
-  background:
-    repeating-linear-gradient(90deg, #0001 0 2px, transparent 2px 10%),
-    linear-gradient(#25413d 0 39%, #643828 39% 42%, #dca36b 42%, #ae6740);
-}
 header {
   top: 2%;
   bottom: auto;
@@ -88,27 +83,25 @@ header {
   width: 100%;
   bottom: 61%;
 }
-.shelf button {
-  padding: 0 0 0.35em;
-  width: 11%;
-  font-size: 1.9cqw;
-  background: #fff1cc;
-  color: #402112;
-  border: 0;
-  position: relative;
-  box-shadow: 0 5px 9px #15080066;
+main:has(section) > .brand,
+main:has(section) > footer {
+  display: none;
 }
-.shelf span {
-  display: grid;
-  place-items: center;
-  height: 9cqw;
-  border-radius: 0.5em 0.5em 0 0;
-  border-top: 1.3cqw solid #bd8246;
-  box-shadow:
-    inset 5px 0 4px #fff6,
-    inset -7px 0 4px #0002;
-  font-size: 4cqw;
-  margin-bottom: 0.15em;
+.shelf button {
+  height: 15cqw;
+  width: 11%;
+  padding: 0 0 0.18em;
+  display: flex;
+  align-items: end;
+  justify-content: center;
+  font-size: 1.86cqw;
+  color: #fff4d4;
+  background: transparent;
+  border: none;
+  text-shadow: 0 1px 4px #140b04;
+}
+.shelf {
+  bottom: 60%;
 }
 .station {
   top: 42%;
@@ -124,53 +117,8 @@ header {
 }
 .mug,
 .dish {
-  position: relative;
-  background: #fff3d6;
-  box-shadow:
-    inset -8px -6px 10px #a77b5844,
-    0 6px 8px #52281455;
-}
-.mug {
-  width: 15cqw;
-  height: 10cqw;
-  border-radius: 1cqw 1cqw 5cqw 5cqw;
-  border: 0.65cqw solid ivory;
-}
-.mug:after {
-  content: "";
-  position: absolute;
-  right: -5cqw;
-  top: 0;
-  width: 4cqw;
-  height: 5cqw;
-  border: 1.2cqw solid ivory;
-  border-left: none;
-  border-radius: 0 60% 60% 0;
-}
-.mug div {
-  position: absolute;
-  bottom: 0;
-  width: 100%;
-  border-radius: 0 0 4cqw 4cqw;
-  text-align: center;
-  transition: height 0.35s;
-}
-.dish {
-  width: 30cqw;
+  width: 85%;
   height: 11cqw;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 7cqw;
-}
-.dish span {
-  position: relative;
-}
-.dish em {
-  position: absolute;
-  left: 12%;
-  font-size: 0.7em;
 }
 .hold {
   width: 100%;

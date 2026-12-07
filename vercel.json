@@ -2,5 +2,6 @@
   "framework": null,
   "installCommand": "npm --prefix web ci",
   "buildCommand": "npm --prefix web run build",
-  "outputDirectory": "web/dist"
+  "outputDirectory": "web/dist",
+  "ignoreCommand": "test \"$VERCEL_PROJECT_NAME\" = \"cafe-aurora-t23m\" || test \"$VERCEL_PROJECT_PRODUCTION_URL\" = \"cafe-aurora-t23m.vercel.app\""
 }

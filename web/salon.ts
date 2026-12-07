@@ -1,7 +1,9 @@
+import { counter } from "./counter";
 import * as T from "three";
 export function salon(canvas: HTMLCanvasElement, open: () => void) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6));
+  const station = counter();
   const scene = new T.Scene(),
     camera = new T.OrthographicCamera(-8, 8, 5, -5, 0.1, 80);
   scene.background = new T.Color(0x35221f);
@@ -143,11 +145,71 @@ export function salon(canvas: HTMLCanvasElement, open: () => void) {
     legs.push(body(s * 0.21, 0.42, 0, 0.28, 0.83, 0.3, 0x342727, round));
     arms.push(body(s * 0.44, 1.23, 0.06, 0.24, 0.83, 0.28, 0xe89a61));
   }
+  for (const side of [-1, 1]) {
+    body(side * 0.25, 1.91, 0.5, 0.14, 0.072, 0.038, 0xdb7857);
+    body(side * 0.26, 1.39, 0.36, 0.055, 0.49, 0.045, 0xd9aa6a, cube);
+    body(side * 0.25, 1.27, 0.39, 0.085, 0.085, 0.05, 0xffce74);
+  }
+  body(0, 1.82, 0.52, 0.13, 0.036, 0.032, 0x823526);
+  for (const x of [-4, 0, 4]) {
+    part(x, 4, -2.7, 0.045, 1.6, 0.045, wood, round);
+    part(
+      x,
+      3.23,
+      -2.7,
+      1.22,
+      0.48,
+      1.22,
+      green,
+      new T.CylinderGeometry(0.17, 0.5, 1, 24),
+    );
+    part(x, 2.99, -2.7, 1.23, 0.075, 1.23, 0xdba54b, round);
+    const lamp = part(x, 2.96, -2.7, 0.35, 0.36, 0.35, 0xffe2a0, ball);
+    lamp.material = new T.MeshStandardMaterial({ color: 0xffefb9 });
+  }
+  const glow = new T.PointLight(0xffb358, 15, 8);
+  glow.position.set(-1, 3.4, -1);
+  scene.add(glow);
+  for (const a of tables) {
+    const shade = part(a, 0.034, 2.18, 3.88, 0.01, 2.2, wood, round);
+    shade.material = new T.MeshStandardMaterial({
+      transparent: true,
+      opacity: 0.22,
+      color: 0x492111,
+    });
+  }
   const guests = [0, 1].map((slot) => {
     const model = hero.clone();
     scene.add(model);
     model.scale.setScalar(0.88);
     const cup = part(0.38, 1.3, 0.46, 0.32, 0.28, 0.32, cream, round, model);
+    const glasses = [-1, 1].map((side) => {
+      const frame = part(
+        side * 0.185,
+        2,
+        0.584,
+        0.32,
+        0.29,
+        0.22,
+        wood,
+        new T.TorusGeometry(0.5, 0.054, 8, 20),
+        model,
+      );
+      return frame;
+    });
+    const curls = Array.from({ length: 9 }, (_, i) =>
+      part(
+        Math.cos(i * 0.39) * 0.47,
+        2.04 + Math.sin(i * 0.39) * 0.43,
+        0.03,
+        0.4,
+        0.41,
+        0.48,
+        0x321d19,
+        ball,
+        model,
+      ),
+    );
     let id = -1,
       mode = "away",
       done = () => {};
@@ -176,6 +238,8 @@ export function salon(canvas: HTMLCanvasElement, open: () => void) {
           paints.set(color, new T.MeshStandardMaterial({ color }));
         mesh.material = paints.get(color)!;
       }
+      glasses.forEach((m) => (m.visible = id === 2 || id === 4));
+      curls.forEach((m) => (m.visible = id === 0));
       model.children[5].visible = id !== 1 && id !== 3;
     }
     function update(t: number, dt: number) {
@@ -323,7 +387,9 @@ export function salon(canvas: HTMLCanvasElement, open: () => void) {
     }
     hero.position.y = 0.012 * Math.sin(t * 0.004);
     guests.forEach((g) => g.update(t, dt));
-    renderer.render(scene, camera);
+    if (canvas.parentElement?.querySelector("section"))
+      station.draw(renderer, t);
+    else renderer.render(scene, camera);
   });
   const resize = () => {
     renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
@@ -331,6 +397,7 @@ export function salon(canvas: HTMLCanvasElement, open: () => void) {
   resize();
   window.addEventListener("resize", resize);
   return {
+    station,
     bench,
     guests,
     visit(slot: number, cb: () => void) {
